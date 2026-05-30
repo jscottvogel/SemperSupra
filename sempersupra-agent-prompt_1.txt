@@ -1,0 +1,1021 @@
+
+AI CODE AGENT PROMPT
+SEMPER SUPRA
+Always Above
+United States Space Force — Multi-Stage Orbital Combat Arcade Game
+
+Complete Engineering & Visual Specification  —  Single HTML File
+
+5 Stages  ·  5 Unique Perspectives
+10 Ranks  ·  Voice Taunts  ·  Semper Supra
+
+1. Project Overview
+Build SEMPER SUPRA — a multi-stage space arcade game inspired by Gorf (1981), reimagined as a United States Space Force orbital combat experience. The player commands a Space Force Guardian defending American orbital assets and projecting power from space. Five completely distinct stages, each with its own perspective, mechanics, and visual identity, cycle at increasing difficulty as the player earns promotions through Space Force officer ranks.
+
+Target Output
+A single sempersupra.html file. Zero dependencies, zero build tools. All CSS and JavaScript inline. Opens in any modern browser. Built for both desktop keyboard and mobile touch.
+
+1.1 Inspiration & Design DNA
+Gorf (1981)
+Five distinct stages that each play differently
+Voice synthesis taunts keyed to player rank
+Stages cycle at increasing difficulty — no true ending
+Personality, humor, and identity woven into every mechanic
+Defender (1981)
+Radar overview of the battlefield
+High-speed kinetic action with satisfying weapon feedback
+Tempest (1981)
+Abstract beauty — geometric forms as threats
+Player positioned at the edge of the action, firing inward
+
+1.2 The Five Stages
+#
+Name
+Perspective
+Core Mechanic
+1
+Drone Swarm
+Front-facing
+Phalanx gatling defense against massed drone formations
+2
+Mirror Network
+Top-down orbital
+Redirect laser beam via mirror satellites to destroy targets
+3
+Rods from God
+Side-scrolling
+Drop tungsten kinetic rods on moving ground targets
+4
+Fleet Engagement
+Angled top-down
+Destroy naval fleet launching missiles at your platform
+5
+Battle Station
+First-person front
+Boss fight: destroy enemy orbital battle station
+
+1.3 Tone & Voice
+SEMPER SUPRA has a straight-faced military confidence — not campy, not ironic. The Space Force is proud, capable, and deadly. Taunts are delivered by a composed, authoritative commanding officer voice. Victory lines are crisp. Defeat lines are measured. The game takes itself seriously, which makes it more fun.
+
+Motto
+SEMPER SUPRA — Always Above. The player is always above: above the Earth, above the enemy, above defeat. Every mechanic, every visual, every taunt reinforces this.
+
+2. Technical Architecture
+2.1 Canvas & Shell
+const CANVAS_W = 700;
+const CANVAS_H = 520;
+
+sempersupra.html
+  <head>
+    @import 'Orbitron' from Google Fonts   /* primary display font */
+    @import 'Share Tech Mono'              /* HUD / data readouts */
+    <style>   /* shell, scanlines, HUD, rank badge, taunt bar */
+  <body>
+    #shell
+      #title-bar      /* SEMPER SUPRA header with Space Force delta emblem */
+      #viewport       /* position:relative, border glow */
+        canvas#game
+        #taunt-bar    /* floating taunt text, bottom of viewport */
+        #overlay      /* title / stage intro / rank-up / game over */
+      #hud            /* Score | Rank | Lives | Stage | Weapon */
+      #touch-controls /* mobile buttons, hidden on desktop */
+
+2.2 Stage Manager
+const STAGES = ['droneSwarm','mirrorNetwork','rodsFromGod','fleetEngagement','battleStation'];
+let stageIdx  = 0;
+let cycleCount = 0;   // full 5-stage cycles completed
+
+// Each stage module exports: { init(cycle), update(dt), render(ctx), cleanup() }
+// Shared state: player lives, score, rank, bullets[]?, particles[]
+
+function advanceStage() {
+  stages[STAGES[stageIdx]].cleanup();
+  stageIdx = (stageIdx + 1) % STAGES.length;
+  if (stageIdx === 0) cycleCount++;
+  showStageIntro(stageIdx, cycleCount);
+}
+
+2.3 Shared Systems
+Particle system — shared across all stages, handles explosions, debris, energy trails
+Speech synthesis — Web Speech API, rank-inserted taunts, deep authoritative voice
+Rank system — monitors score thresholds, triggers promotions
+HUD renderer — score, rank insignia, lives, active weapon, stage number
+Input handler — keyboard map + touch button flags, unified across stages
+Transition engine — stage intro cinematic, rank-up overlay, wave clear fanfare
+
+2.4 Visual Philosophy
+Every stage has a distinct visual identity. Push the Canvas 2D API to its limits:
+Use ctx.shadowBlur and ctx.shadowColor aggressively for glow effects
+Layer multiple semi-transparent shapes for depth and atmosphere
+Animate background elements every frame — stars, nebula drift, Earth rotation
+Use requestAnimationFrame timing for smooth pulsing, breathing, flickering effects
+Each explosion is a unique particle burst tuned to the weapon that caused it
+Screen flash on impactful events — white flash on rod impact, blue on laser fire
+
+3. Shared Visual Systems
+3.1 Space Background — Deep Star Field
+Used across all five stages. Three-layer parallax star field with nebula clouds:
+// Layer 0: 300 micro-stars (1px), drift at 0.02x scroll speed, alpha 0.3-0.6
+// Layer 1: 150 small stars (1.5px), drift at 0.05x, alpha 0.5-0.8
+// Layer 2:  60 bright stars (2-3px), drift at 0.1x, alpha 0.7-1.0
+//           Some layer-2 stars have a subtle twinkle (alpha sine wave)
+
+// Nebula: 3-4 large radial gradients, very low alpha (0.03-0.08)
+// Colors: deep purple (#220044), blue-black (#000844), teal (#002244)
+// Drift slowly across the background — one full crossing per 120 seconds
+
+function drawStarField(ctx, scrollX, t) {
+  ctx.fillStyle = '#00000F';
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  // Nebula clouds
+  NEBULAS.forEach(n => {
+    const x = ((n.baseX - scrollX * n.parallax + CANVAS_W * 10) % (CANVAS_W * 2)) - CANVAS_W * 0.5;
+    const grad = ctx.createRadialGradient(x, n.y, 0, x, n.y, n.r);
+    grad.addColorStop(0, n.color.replace(')', `,${n.alpha})`).replace('rgb','rgba'));
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  });
+
+  // Stars per layer
+  STAR_LAYERS.forEach((layer, li) => {
+    layer.forEach(s => {
+      const twinkle = s.twinkle ? 0.5 + 0.5 * Math.sin(t * s.twinkleSpeed + s.phase) : 1;
+      ctx.globalAlpha = s.alpha * twinkle;
+      ctx.fillStyle = s.color;  // mostly white, occasional blue/gold tint
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  });
+  ctx.globalAlpha = 1;
+}
+
+3.2 Earth Rendering
+A photorealistic-feeling Earth rendered entirely in Canvas 2D appears in stages 2, 3, and 4. This is the game's most impressive visual element — commit to making it stunning:
+function drawEarth(ctx, cx, cy, radius, t) {
+  // Ocean base
+  const oceanGrad = ctx.createRadialGradient(cx-radius*0.3, cy-radius*0.3, 0, cx, cy, radius);
+  oceanGrad.addColorStop(0, '#2255AA');
+  oceanGrad.addColorStop(0.5, '#0A2255');
+  oceanGrad.addColorStop(1, '#041230');
+  ctx.fillStyle = oceanGrad;
+  ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI*2); ctx.fill();
+
+  // Continent shapes (stylized, not photographic)
+  // Draw as filled irregular polygons in green-brown
+  ctx.fillStyle = 'rgba(40,80,20,0.85)';
+  drawContinents(ctx, cx, cy, radius, t);  // rotate slowly with t
+
+  // Cloud layer — white wispy arcs, semi-transparent, rotate faster than continents
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.lineWidth = radius * 0.04;
+  drawCloudBands(ctx, cx, cy, radius, t * 1.3);
+
+  // Atmosphere glow rim
+  const atmoGrad = ctx.createRadialGradient(cx, cy, radius * 0.88, cx, cy, radius * 1.08);
+  atmoGrad.addColorStop(0, 'transparent');
+  atmoGrad.addColorStop(0.5, 'rgba(80,140,255,0.18)');
+  atmoGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = atmoGrad;
+  ctx.beginPath(); ctx.arc(cx, cy, radius * 1.08, 0, Math.PI*2); ctx.fill();
+
+  // Terminator shadow (day/night line)
+  const shadowGrad = ctx.createRadialGradient(cx + radius*0.4, cy, 0, cx + radius*0.4, cy, radius*1.4);
+  shadowGrad.addColorStop(0, 'transparent');
+  shadowGrad.addColorStop(0.6, 'transparent');
+  shadowGrad.addColorStop(1, 'rgba(0,0,15,0.7)');
+  ctx.fillStyle = shadowGrad;
+  ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI*2); ctx.fill();
+}
+
+3.3 Particle System
+// Particle types and their visual signatures:
+
+// GATLING_SPARK   — tiny white/yellow, rapid decay, small (1-2px), 20/burst
+// DRONE_EXPLOSION — orange/red debris + EMP blue flash ring, 35/burst
+// LASER_BEAM      — persistent line with animated glow, not a particle
+// LASER_HIT       — white/cyan starburst, 15 sharp rays, instant then fade
+// ROD_TRAIL       — tungsten-orange streak behind falling rod, 40 trail pts
+// ROD_IMPACT      — massive ground explosion: dirt brown + fire orange + shockwave ring
+//                   shockwave = expanding circle, strokeStyle, fades as radius grows
+// MISSILE_EXHAUST — white-grey smoke trail, grows over time then disperses
+// SHIELD_HIT      — hexagonal ripple pattern at hit point, blue-white
+// BATTLE_EXPLOSION— largest: multi-ring shockwave + debris field + light flash
+
+function spawnParticles(type, x, y, options = {}) {
+  const templates = PARTICLE_TEMPLATES[type];
+  for (let i = 0; i < templates.count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = templates.speedMin + Math.random() * templates.speedRange;
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * s,
+      vy: Math.sin(a) * s,
+      life: 1,
+      decay: templates.decayMin + Math.random() * templates.decayRange,
+      size: templates.sizeMin + Math.random() * templates.sizeRange,
+      color: templates.colors[Math.floor(Math.random() * templates.colors.length)],
+      glow: templates.glow,
+      type,
+      ...options,
+    });
+  }
+}
+
+4. Stage 1 — Drone Swarm
+Perspective
+Front-facing first-person — you are looking forward from the orbital platform into the approaching swarm. Drones fill the screen as they close distance. Pure reflex arcade action.
+
+4.1 Scene Layout
+The viewport shows your Phalanx cannon turret at the bottom-center. Deep space recedes behind the drone formation. As drones get closer they grow larger — perspective scaling gives a sense of terrifying speed.
+// Depth simulation — drones have a Z coordinate
+// Closer drones (low Z): large, bright, fast-moving on screen
+// Far drones (high Z): tiny dots, slowly growing
+
+function projectDrone(drone) {
+  const fov   = 600;
+  const scale = fov / (fov + drone.z);
+  const sx = CANVAS_W/2 + (drone.worldX - CANVAS_W/2) * scale;
+  const sy = CANVAS_H/2 + (drone.worldY - CANVAS_H/2) * scale;
+  return { sx, sy, scale, size: drone.baseSize * scale };
+}
+
+// Z decreases over time as drones advance toward the player
+// When Z < 0: drone has reached platform — player takes damage
+
+4.2 Phalanx Cannon
+The player's weapon is a Phalanx CIWS — a 20mm gatling cannon that fires at up to 4,500 rounds per minute. Visually: a rotating barrel cluster at the bottom of the screen that the player aims by moving left/right. It auto-fires when the trigger is held.
+const phalanx = {
+  x: CANVAS_W / 2,
+  angle: -Math.PI / 2,  // pointing up by default
+  barrelRotation: 0,    // spinning animation
+  firing: false,
+  overheat: 0,          // 0-1, fires slower when hot
+  fireRate: 0.04,       // seconds between shots
+  fireTimer: 0,
+};
+
+// Player moves phalanx left/right along bottom
+// Auto-aims slightly toward nearest drone (within ±15°)
+// Barrel cluster spins faster when firing
+// Overheat mechanic: sustained fire for >4s causes rate reduction
+// Visual: 6-barrel gatling cluster, each barrel offset 60°, spinning
+
+function drawPhalanx(ctx, p, t) {
+  ctx.save();
+  ctx.translate(p.x, CANVAS_H - 40);
+  ctx.rotate(p.angle + Math.PI/2);
+
+  // Base mount
+  ctx.fillStyle = '#2A4A6A';
+  ctx.shadowColor = '#4488BB';
+  ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.roundRect(-18, 10, 36, 30, 4);
+  ctx.fill();
+
+  // Barrel cluster (6 barrels arranged in circle)
+  for (let i = 0; i < 6; i++) {
+    const a  = (i / 6) * Math.PI * 2 + p.barrelRotation;
+    const bx = Math.cos(a) * 6;
+    const by = Math.sin(a) * 6;
+    ctx.strokeStyle = '#88AABB';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx, by - 28);
+    ctx.stroke();
+  }
+
+  // Muzzle flash when firing
+  if (p.firing && Math.random() > 0.3) {
+    ctx.fillStyle = 'rgba(255,200,50,0.9)';
+    ctx.shadowColor = '#FFAA00';
+    ctx.shadowBlur = 20;
+    ctx.beginPath(); ctx.arc(0, -28, 6 + Math.random()*4, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+4.3 Drone Types & Formations
+Drone Type
+HP
+Speed
+Behavior
+Recon Dart
+1
+Fast
+Straight advance, weaves slightly, fires single shot
+Strike Quad
+2
+Medium
+Flies in square formation, fires in unison
+Kamikaze
+1
+Very fast
+No weapon — pure ram attack, accelerates at Z=200
+Shield Drone
+1
+Slow
+Projects energy shield protecting drones behind it
+Heavy Gunship
+5
+Slow
+Fires 3-shot burst, takes multiple gatling bursts to kill
+Swarm Pod
+1
+Medium
+Explodes into 6 Kamikazes on death
+
+4.4 Formation Patterns
+Wave 1 — V-formation, 12 Recon Darts, advance in straight line
+Wave 2 — Two flanking columns of Strike Quads, pincer approach
+Wave 3 — Swarm Pod center, Kamikazes orbiting it in expanding spiral
+Wave 4 — Shield Drone wall, Heavy Gunships behind it — must destroy shields first
+Wave 5 — Full chaos mix, all types simultaneously, cycleCount adjusts density
+
+4.5 Visual Identity — Stage 1
+Background: star field with faint blue orbital haze across the middle
+Drones: angular geometric shapes — each type has a distinct silhouette
+Recon Dart — thin arrowhead, green running lights
+Strike Quad — square frame with four thruster points, red lights
+Kamikaze — teardrop shape, pulsing red core, leaves motion blur trail
+Shield Drone — hexagonal with rotating shield ring, cyan glow
+Heavy Gunship — chunky rectangle, two gun barrels, yellow-orange exhaust
+Gatling rounds: tiny bright white dashes, rapid and dense
+Drone explosions: EMP blue ring expanding outward + orange debris
+Screen edge vignette darkens when platform takes a hit
+
+4.6 Stage Clear Condition
+All waves destroyed. Stage transition: camera pulls back to reveal full orbital platform, then cuts to Stage 2 with a brief cinematic — laser array activating on the platform hull.
+
+5. Stage 2 — Mirror Network
+Perspective
+Top-down orbital view — looking straight down at Earth from above. The player sees a network of mirror satellites as nodes connected by laser lines. Earth rotates slowly below, beautiful and blue.
+
+5.1 Scene Layout
+The play field is a circular orbital arena above Earth. Mirror satellites occupy fixed orbital positions. The player controls the aim angle of each mirror by clicking/tapping on it and dragging. A central laser emitter fires a continuous beam that must be redirected via mirrors to destroy targets.
+// Scene elements:
+// - Earth: large circle (radius ~180px), centered slightly below mid-canvas
+// - Mirror satellites: 4-8 nodes at various orbital positions
+// - Laser emitter: fixed position (top-center), fires beam rightward
+// - Enemy satellites: appear at random orbital positions, must be destroyed
+// - Debris field: destroyed enemy fragments drift in orbit, block beam
+
+// Mirror node data:
+const mirror = {
+  x, y,                    // orbital position
+  angle,                   // reflection angle (player-controlled)
+  active: true,            // can be destroyed by enemy fire
+  hp: 2,
+  pulseT: 0,               // visual pulse timer
+}
+
+5.2 Laser Beam Tracing
+The laser beam must be traced through all mirrors using angle of incidence = angle of reflection. This is the puzzle core of the stage:
+function traceLaser(emitter, mirrors, targets) {
+  let origin = { x: emitter.x, y: emitter.y };
+  let direction = { x: 1, y: 0 };  // initial beam direction
+  const segments = [origin];
+  const MAX_BOUNCES = 8;
+
+  for (let bounce = 0; bounce < MAX_BOUNCES; bounce++) {
+    // Find nearest intersection: mirror, target, or screen edge
+    let nearest = null, nearestDist = Infinity;
+
+    mirrors.forEach(m => {
+      if (!m.active) return;
+      const hit = rayCircleIntersect(origin, direction, m, 12);
+      if (hit && hit.dist < nearestDist) { nearest = {type:'mirror',obj:m,...hit}; nearestDist = hit.dist; }
+    });
+
+    targets.forEach(t => {
+      const hit = rayCircleIntersect(origin, direction, t, t.radius);
+      if (hit && hit.dist < nearestDist) { nearest = {type:'target',obj:t,...hit}; nearestDist = hit.dist; }
+    });
+
+    if (!nearest || nearest.type === 'target') {
+      segments.push(nearest ? nearest.point : extendRay(origin, direction, 800));
+      if (nearest?.type === 'target') destroyTarget(nearest.obj);
+      break;
+    }
+
+    // Reflect off mirror
+    segments.push(nearest.point);
+    direction = reflect(direction, nearest.obj.angle);
+    origin    = nearest.point;
+  }
+
+  return segments;  // draw beam as connected line segments
+}
+
+5.3 Visual Identity — Stage 2
+Earth fills the lower 60% of the canvas — slowly rotating, gorgeous
+Laser beam: brilliant cyan-white line with heavy glow (shadowBlur: 30, shadowColor: #00FFFF)
+Beam animates: slight width pulse (2px to 4px sine wave), scanline flicker
+Mirror satellites: hexagonal silver frames with rotating inner ring, glow cyan when beam hits them
+Enemy satellites: angular red-black shapes, pulsing warning light, slowly drift in orbit
+Beam hitting enemy: blinding white flash, target shatters into spinning debris fragments
+Orbital debris: small angular shapes that drift in circular paths, can block beam
+Background: darker than stage 1 — deep space, Earth provides main lighting
+HUD: adds beam power meter and bounce count
+
+5.4 Enemy Behavior
+Enemy satellites drift in orbital arcs — player must lead the mirror angle to intercept
+Some enemies fire at mirror nodes, destroying them — player loses a reflection point
+Armored enemies require beam to hit them twice — move between bounces
+Boss satellite: surrounded by rotating shield panels, must sequence mirrors to hit the gap
+
+5.5 Stage Clear Condition
+All enemy satellites destroyed. Stage transition: laser array powers down, camera tilts to side view, revealing the Earth below — setting up Stage 3's side-scrolling perspective.
+
+6. Stage 3 — Rods from God
+Perspective
+Side-scrolling — Earth surface scrolls below, orbital platform moves above. The player looks sideways at a cross-section of the theater: space at top, surface at bottom. Inspired by Defender but firing downward.
+
+6.1 Scene Layout
+// Canvas zones (top to bottom):
+// Y 0-80:    Deep space — stars, platform track
+// Y 80-160:  Upper atmosphere — faint blue haze band
+// Y 160-280: Cloud layer — white wisps scrolling at medium speed
+// Y 280-380: Lower atmosphere — hazy terrain visible
+// Y 380-520: Ground level — terrain, roads, targets, vehicles
+
+// World width: 4000px, wraps horizontally
+// Player platform: moves horizontally at top of canvas (Y = 50)
+// Player controls: left/right movement + drop rod
+// Radar strip: 30px at very top showing full world
+
+6.2 Tungsten Rod Physics
+Dropping a rod is the most satisfying mechanic in the game. It must feel weighty, inevitable, and devastating:
+const ROD_FALL_TIME = 2.8;    // seconds from drop to impact at ground level
+const ROD_HORIZONTAL_DRIFT = 0.6;  // carries some platform horizontal velocity
+
+function dropRod(platform) {
+  rods.push({
+    worldX: platform.worldX,
+    y: 50,
+    vy: 40,              // starts slow
+    vx: platform.vx * ROD_HORIZONTAL_DRIFT,
+    acceleration: 280,   // accelerates under gravity + re-entry
+    rotation: 0,
+    angularVel: (Math.random()-0.5) * 0.5,  // slight tumble
+    trail: [],           // last 40 positions for trail rendering
+    alive: true,
+  });
+}
+
+// Rod visual during fall:
+// - Tungsten-grey rectangle, 6px wide × 28px tall
+// - Slight tumble rotation (angularVel)
+// - Trail: gradient line from grey to orange-white at tip as it heats
+// - Atmospheric entry at Y=160: plasma sheath effect (orange glow expands)
+// - Impact: massive explosion — 3-ring shockwave, dirt/debris fountain,
+//           crater appears in terrain, screen shake
+
+6.3 Ground Targets
+Target Type
+Points
+Behavior & Notes
+Mobile Launcher
+500
+Drives along roads, fires ballistic missiles upward at platform
+Command Bunker
+800
+Stationary, hardened — requires direct rod hit (near miss insufficient)
+Radar Array
+300
+Rotating dish — destroy to slow enemy spawn rate
+Convoy
+200×N
+Row of N vehicles — single well-placed rod destroys all
+Air Defense Battery
+600
+Fires interceptor missiles that destroy rods mid-fall
+Power Station
+1000
+Large structure — destroying causes chain reaction, bonus points
+
+6.4 Missile Threats
+Enemy mobile launchers fire ballistic missiles upward at your platform. These must be shot down with the platform's point-defense laser (secondary weapon) or dodged:
+// Missile flight path: ballistic arc from ground to platform altitude
+// Travel time: 3-4 seconds
+// Visual: thin grey missile with white exhaust trail
+// Player has point-defense laser: limited shots, auto-aim within 80px
+// If missile reaches platform: -1 life, large explosion
+
+// Aiming rod: show a trajectory prediction line
+// Account for platform vx when predicting impact X
+// Prediction line: dashed, fades at impact point
+// Encourages leading fast-moving targets — skill expression
+
+6.5 Visual Identity — Stage 3
+Atmospheric layers are the star — each band has distinct color, density, cloud patterns
+Ground terrain: procedural — hills, roads, structures, green patches, grey urban areas
+Rod re-entry: plasma sheath grows from Y=160 onward — orange-white halo around rod
+Impact explosion: the largest effect in the game — screen shake, 3 expanding rings,
+Ring 1 (fastest): white, thin, fades quickly
+Ring 2 (medium): orange-yellow, wider
+Ring 3 (slowest): brown-grey dust cloud, expands wide and low
+Debris fountain: 40 particles of dirt/rock arc outward
+Crater: dark circle drawn in terrain after impact, persists
+Night side option: if platform passes terminator, ground goes dark, targets show as heat signatures
+
+7. Stage 4 — Fleet Engagement
+Perspective
+Angled top-down (isometric-feel) — like Zaxxon's camera angle. Ocean fills the view, fleet formations visible below, missiles arcing upward toward your platform. Dynamic and tactical.
+
+7.1 Scene Layout
+The ocean surface stretches across the canvas at a shallow angle (roughly 60° tilt). Ships are visible as top-down silhouettes on the water. Your platform is implied above — weapons fire downward toward ships, missiles rise upward.
+// Perspective transform for fleet engagement:
+// World is top-down (X, Z) but rendered with perspective tilt
+//
+// Screen X = worldX
+// Screen Y = horizon - worldZ * perspectiveScale
+// perspectiveScale = 0.6  (things farther away appear higher on screen)
+
+// Canvas zones:
+// Y 0-80:   Sky above ocean (dark, stars visible at horizon)
+// Y 80-140: Horizon line — faint atmospheric haze
+// Y 140-520: Ocean surface — perspective-scrolling
+
+// Ocean surface: animated wave pattern
+// Ships: top-down silhouettes scaled by perspective position
+// Wake trails: white lines behind moving ships
+
+7.2 Fleet Composition
+Vessel
+HP
+Points
+Weapons & Behavior
+Destroyer
+3
+400
+Fast mover, fires 2-missile salvo
+Cruiser
+6
+800
+Medium speed, fires railgun — instant-travel beam
+Carrier
+10
+1500
+Slow, launches drone fighters (Stage 1 drones recycled)
+Frigate
+2
+200
+Fast escort, point-defense — shoots down your rods
+Submarine
+4
+600
+Submerges — invisible until it fires, then briefly visible
+Battleship
+15
+2500
+Wave boss — fires massive broadside, launches fighters
+
+7.3 Weapons Available
+Precision laser — point and click/tap a ship, fires instantly, limited energy
+Tungsten rod — drop from above, physics arc, massive AOE damage
+Missile salvo — fires 3 homing missiles that track the largest ship in range
+Player must mix weapons strategically — rods for clustered groups, laser for fast destroyers, missiles for submarines when they surface.
+
+7.4 Visual Identity — Stage 4
+Ocean: animated — small wave polygons tile across the surface, foam at ship wakes
+Ships: top-down silhouettes, detailed vector drawings, each class visually distinct
+Missile launches: bright exhaust plume from ship, missile arcs upward toward screen top
+Railgun: instant white line across the full canvas height — no travel time, just a flash
+Night option: fleet engagement happens at night — ships lit by running lights, ocean dark
+Carrier: when launching drones, small shapes emerge from deck and climb upward
+
+8. Stage 5 — Battle Station
+Perspective
+Front-facing first-person — cinematic and intense. The enemy battle station fills most of the screen. You are looking directly at it, close enough to see detail. This is the boss fight.
+
+8.1 Battle Station Structure
+The enemy battle station is a massive structure — visually impressive, with distinct sections that must be destroyed in sequence. Think Death Star trench run meets the Gorf flagship:
+const battleStation = {
+  // Core sections (must destroy in order):
+  sections: [
+    { name: 'Outer Defense Ring', hp: 8,  weapon: 'rotating_cannons' },
+    { name: 'Shield Generator',   hp: 12, weapon: 'energy_shield' },
+    { name: 'Weapon Array',       hp: 10, weapon: 'laser_grid' },
+    { name: 'Command Core',       hp: 6,  weapon: 'all_weapons', finalBoss: true },
+  ],
+  currentSection: 0,
+  // Station rotates slowly, sections become accessible as rotation reveals them
+  rotation: 0,
+  rotationSpeed: 0.15,  // rad/s, increases as sections are destroyed
+};
+
+8.2 Station Rendering
+The battle station is the most visually ambitious element in the game. It should look threatening, technological, and enormous:
+function drawBattleStation(ctx, bs, t) {
+  ctx.save();
+  ctx.translate(CANVAS_W/2, CANVAS_H/2 - 40);
+  ctx.rotate(bs.rotation);
+
+  // Outer hull — large irregular octagon
+  ctx.strokeStyle = '#445566';
+  ctx.fillStyle   = '#0A1520';
+  ctx.lineWidth   = 3;
+  ctx.shadowColor = '#2266AA';
+  ctx.shadowBlur  = 20;
+  drawHullPolygon(ctx, 200);
+
+  // Internal structure lines — give depth
+  ctx.strokeStyle = 'rgba(50,100,150,0.4)';
+  ctx.lineWidth = 1;
+  drawInternalGridLines(ctx, 200);
+
+  // Energy conduits — glowing lines across hull surface
+  const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+  ctx.strokeStyle = `rgba(0,150,255,${0.3 + pulse * 0.5})`;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = '#0088FF';
+  ctx.shadowBlur  = 8 + pulse * 12;
+  drawEnergyConduits(ctx, 200, t);
+
+  // Active weapon ports (glow red when charging, fire white beam)
+  bs.weaponPorts.forEach(port => drawWeaponPort(ctx, port, t));
+
+  // Damage: destroyed sections show exposed sparking internals
+  bs.sections.forEach((sec, i) => {
+    if (sec.destroyed) drawDamageSection(ctx, sec, t, i);
+  });
+
+  ctx.restore();
+
+  // Massive glow behind station
+  const bgGlow = ctx.createRadialGradient(CANVAS_W/2, CANVAS_H/2-40, 100, CANVAS_W/2, CANVAS_H/2-40, 320);
+  bgGlow.addColorStop(0, 'rgba(0,40,80,0.4)');
+  bgGlow.addColorStop(1, 'transparent');
+  ctx.fillStyle = bgGlow;
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+}
+
+8.3 Player Ship — Stage 5
+In this stage the player controls a Space Force interceptor that moves freely around the station (all 4 directions), dodging fire and finding angles to hit weak points:
+// Player ship for stage 5: sleek delta-wing design
+// Moves in 4 directions within the canvas (no world scroll)
+// Primary weapon: dual laser cannons (fire forward)
+// Secondary: shield burst — temporary invincibility, limited charges
+
+function drawInterceptor(ctx, p) {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.angle);
+  ctx.strokeStyle = '#00CCFF';
+  ctx.shadowColor  = '#00AAFF';
+  ctx.shadowBlur   = 14;
+  ctx.lineWidth    = 2;
+  // Delta wing body
+  ctx.beginPath();
+  ctx.moveTo(0, -18);       // nose
+  ctx.lineTo(16, 12);       // right wing tip
+  ctx.lineTo(8, 6);         // right inner
+  ctx.lineTo(0, 10);        // tail
+  ctx.lineTo(-8, 6);        // left inner
+  ctx.lineTo(-16, 12);      // left wing tip
+  ctx.closePath();
+  ctx.stroke();
+  // Cockpit
+  ctx.beginPath(); ctx.arc(0, -6, 4, 0, Math.PI*2); ctx.stroke();
+  // Engine glow
+  ctx.fillStyle = `rgba(0,180,255,${0.4 + Math.random()*0.3})`;
+  ctx.beginPath(); ctx.arc(0, 10, 5, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+8.4 Boss Attack Patterns
+Outer Defense Ring — 8 rotating cannons fire in expanding spiral pattern
+Shield Generator — energy shield blocks all weapons; must fire into the rotating gap (same mechanic as Gorf flagship but with 3 layered shields)
+Weapon Array — laser grid sweeps across the canvas; player must thread through gaps
+Command Core — all previous attacks simultaneously; fires a charged super-beam every 15 seconds that requires a shield burst to survive
+
+8.5 Final Destruction Sequence
+When the Command Core is destroyed, trigger an epic destruction sequence — the most visually spectacular moment in the game:
+Stage 1: Core explodes — massive white flash fills canvas, fades to reveal station cracking
+Stage 2: Chain reaction — sections explode sequentially, each with unique color (cyan, orange, purple, white)
+Stage 3: Station fragments drift apart — large chunks with spinning rotation
+Stage 4: Final shockwave ring expands across full canvas
+Stage 5: 'MISSION COMPLETE' overlay fades in over drifting debris field
+Rank-up fanfare plays — promotion to next officer grade
+
+9. Rank & Voice System
+9.1 Space Force Officer Rank Table
+#
+Rank
+Score Threshold
+Promotion Taunt
+1
+Second Lieutenant
+Start
+"Guardian, your mission begins. Do not fail us."
+2
+First Lieutenant
+5,000
+"First Lieutenant. Your aim is improving."
+3
+Captain
+12,000
+"Captain. The enemy has noticed you."
+4
+Major
+25,000
+"Major. You are becoming a problem for them."
+5
+Lieutenant Colonel
+45,000
+"Lieutenant Colonel. They fear what comes next."
+6
+Colonel
+75,000
+"Colonel. The orbital domain is yours to command."
+7
+Brigadier General
+115,000
+"General. Stars suit you."
+8
+Major General
+165,000
+"Major General. History will remember this."
+9
+Lieutenant General
+230,000
+"Lieutenant General. They cannot stop you now."
+10
+General
+310,000
+"Four stars. Semper Supra, General."
+11
+Chief of Space Operations
+420,000
+"Chief of Space Operations. You own the high ground."
+
+9.2 Full Taunt Library
+All taunts use Web Speech API with a deep, measured commanding officer voice (rate: 0.78, pitch: 0.3). The rank title is inserted dynamically. Display taunt text simultaneously on screen in gold:
+Trigger
+Taunt Lines (select randomly from list)
+Game start
+"Guardian, the high ground is yours to defend." / "Semper Supra. Always above. Always watching."
+Stage 1 intro
+"Drone swarm detected. Phalanx is hot. Engage at will." / "They think numbers will save them. Show them otherwise."
+Stage 2 intro
+"Mirror network online. Redirect the beam. Make every photon count." / "Precision is the difference between a warning and a statement."
+Stage 3 intro
+"Rods away. What God made, we can unmake from orbit." / "They built it in years. We will end it in seconds."
+Stage 4 intro
+"Fleet engagement. Show them the sea belongs to no one." / "No harbor is safe when we hold the high ground."
+Stage 5 intro
+"Battle station. This ends now. Take it apart." / "They built a fortress. We will build a crater."
+Player killed
+"Guardian down. Regroup." / "They got lucky. It will not happen again." / "Pain is data. Use it."
+Stage cleared
+"Sector clear. Semper Supra." / "As expected, $RANK." / "Orbital superiority maintained."
+Rod impact
+"Direct hit. They felt that from orbit." / "Kinetic energy. The cleanest weapon there is."
+Game over
+"The stars remain ours, $RANK. The mission continues." / "Guardians do not fall. They reload and return."
+
+9.3 Rank Badge Visual
+Display current rank as a badge in the HUD top-right. Use Canvas or CSS to draw officer insignia:
+Second Lieutenant — single gold bar
+First Lieutenant — single silver bar
+Captain — two silver bars
+Major — gold oak leaf
+Lieutenant Colonel — silver oak leaf
+Colonel — silver eagle
+Brigadier General — one silver star
+Major General — two silver stars
+Lieutenant General — three silver stars
+General — four silver stars
+Chief of Space Operations — four stars + Space Force delta emblem
+
+10. HUD & Interface
+10.1 HUD Layout
+HUD rendered as HTML below the canvas. Font: Orbitron for values, Share Tech Mono for labels. Color: Space Force blue (#1B5EA6) with gold accents (#C9A84C).
+SCORE
+HIGH SCORE
+STAGE
+RANK
+LIVES
+WEAPON
+0000000
+0000000
+1 / 5
+2LT
+◆◆◆
+PHALANX
+
+10.2 Taunt Bar
+A full-width overlay bar appears at the bottom of the viewport when a taunt fires. Fade in over 0.3s, display for 3.5s, fade out over 0.5s. Gold text, slight glow, Space Force delta on left side:
+// CSS for taunt bar
+#taunt-bar {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  padding: 10px 20px;
+  background: linear-gradient(to right, rgba(0,10,30,0.95), rgba(0,5,20,0.85), rgba(0,10,30,0.95));
+  border-top: 1px solid rgba(201,168,76,0.4);
+  font-family: 'Orbitron', monospace;
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: #C9A84C;
+  text-shadow: 0 0 12px rgba(201,168,76,0.6);
+  text-align: center;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+10.3 Stage Intro Screen
+Between stages, show a 3-second cinematic overlay:
+Space Force delta emblem, large, centered — animates in with rotation
+Stage number: 'STAGE 2 OF 5'
+Stage name: 'MIRROR NETWORK'
+Brief tactical description: 'Redirect orbital laser via mirror satellites. Destroy all hostiles.'
+Current rank badge and score
+Fade to black, then cut to new stage
+
+11. Master Visual Style Guide
+11.1 Color Palette
+// Space / Background
+Deep space:          #00000F
+Nebula purple:       rgba(34,0,68,0.06)
+Nebula blue:         rgba(0,8,68,0.05)
+Atmosphere:          rgba(80,140,255,0.15)
+
+// Space Force Identity
+SF Navy:             #0A2342
+SF Blue:             #1B5EA6
+SF Gold:             #C9A84C
+SF Silver:           #C0C8D8
+
+// Player / Friendly
+Player ship:         #00CCFF
+Player glow:         #0088FF
+Friendly laser:      #00FFFF
+Phalanx rounds:      #FFFFCC
+Tungsten rod:        #8899AA
+Rod plasma:          #FF8800 → #FFFFFF
+
+// Enemy / Hostile
+Drone (Recon):       #44FF44
+Drone (Strike):      #FF4422
+Drone (Kamikaze):    #FF0066
+Drone (Shield):      #00FFCC
+Drone (Heavy):       #FF8800
+Enemy satellites:    #FF2200
+Enemy ships:         #664422
+Battle station:      #223344 hull, #0066FF energy
+
+// Weapons & Effects
+Laser beam:          #00FFFF with shadowBlur:30
+Rod impact:          #FF6600 → #FFFFFF shockwave
+Explosion core:      #FFFFFF → #FFAA00 → #FF2200
+EMP ring:            #0088FF expanding
+Shield hit:          #88CCFF hexagonal ripple
+Screen flash:        rgba(255,255,255,0.4) instant
+
+11.2 Typography
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+/* Orbitron: titles, stage names, rank, score values */
+/* Share Tech Mono: HUD labels, data readouts, taunt text */
+
+Title:           Orbitron 900, 72px, #0A2342 with gold text-shadow
+Stage name:      Orbitron 700, 36px, #C9A84C
+HUD values:      Orbitron 700, 18px, #00CCFF
+HUD labels:      Share Tech Mono, 10px, #446688, letter-spacing: 3px
+Taunts:          Orbitron 400, 13px, #C9A84C, letter-spacing: 2px
+Rank title:      Orbitron 700, 14px, #C9A84C
+
+11.3 CRT & Screen Effects
+/* Scanline overlay */
+#viewport::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px, transparent 2px,
+    rgba(0,0,0,0.12) 2px, rgba(0,0,0,0.12) 4px
+  );
+  pointer-events: none; z-index: 20;
+}
+
+/* Viewport border glow */
+#viewport {
+  border: 1px solid rgba(27,94,166,0.6);
+  box-shadow:
+    0 0 20px rgba(27,94,166,0.3),
+    0 0 60px rgba(27,94,166,0.1),
+    inset 0 0 40px rgba(0,0,20,0.6);
+}
+
+/* Screen shake implementation */
+function shakeScreen(intensity, duration) {
+  const start = performance.now();
+  function shake(ts) {
+    const t = (ts - start) / (duration * 1000);
+    if (t >= 1) { canvas.style.transform = ''; return; }
+    const decay = 1 - t;
+    const dx = (Math.random()-0.5) * intensity * decay;
+    const dy = (Math.random()-0.5) * intensity * decay;
+    canvas.style.transform = `translate(${dx}px,${dy}px)`;
+    requestAnimationFrame(shake);
+  }
+  requestAnimationFrame(shake);
+}
+// Rod impact: shakeScreen(12, 0.4)
+// Player death: shakeScreen(8, 0.3)
+// Battle station destruction: shakeScreen(20, 1.2)
+
+12. Game States & Flow
+                    startGame()
+  TITLE ─────────────────────────► STAGE_INTRO (3s)
+                                        │
+                                        ▼
+                       ┌─────────────► PLAYING
+                       │                  │
+                 advanceStage()       outcome?
+                       │             /        \
+                 STAGE_CLEAR      killed    stage clear
+                 + RANK_CHECK     (2s)           │
+                       │         lives>0?        │
+                       │        /       \        │
+                       │   RESPAWN   GAME_OVER   │
+                       │     (2s)                │
+                       └─────────────────────────┘
+
+TITLE — Earth rotating in background, Space Force delta emblem pulses, SEMPER SUPRA in Orbitron, high score, PRESS SPACE
+STAGE_INTRO — delta emblem spins in, stage name reveals letter by letter, taunt fires, 3s then begin
+PLAYING — full loop for current stage
+STAGE_CLEAR — 'SECTOR CLEAR' in gold, score tally animates up, rank check, brief fanfare
+RANK_UP (if triggered) — rank badge animates in, new title displayed, promotion taunt fires
+RESPAWN — player ship reassembles from particles at safe position, 2s invincibility
+GAME_OVER — 'MISSION COMPLETE' or 'GUARDIAN FALLEN' depending on whether all 5 stages were cleared, final rank, high score table
+
+13. Mobile Touch Controls
+Controls adapt per stage. Canvas scales via CSS max-width:100%. All buttons use onTouchStart/onTouchEnd with e.preventDefault():
+Stage
+Touch Layout
+1: Drone Swarm
+◄ LEFT (hold) | FIRE (large center, hold) | ► RIGHT (hold)
+2: Mirror Network
+Tap mirror node to select, drag to rotate angle. Fire button to confirm aim.
+3: Rods from God
+◄ LEFT | ► RIGHT movement + DROP ROD (large center) + INTERCEPT (laser, right)
+4: Fleet Engagement
+Tap ship to target. LASER (left) | ROD (center) | MISSILE (right)
+5: Battle Station
+D-pad (left cluster) | FIRE (large right) | SHIELD BURST (small right)
+
+14. Acceptance Criteria
+Requirement
+All criteria below must pass before the implementation is considered complete.
+
+Title screen shows SEMPER SUPRA, Space Force delta emblem, rotating Earth background
+All 5 stages load in sequence and cycle back to Stage 1 at increased difficulty
+Stage 1 — Phalanx fires continuous gatling bursts; all 6 drone types spawn and behave correctly
+Stage 2 — Laser beam traces correctly through mirror bounces; beam destroys targets on contact
+Stage 2 — Mirror nodes can be aimed by player; destroyed mirrors remove reflection points
+Stage 3 — Rods fall with physics (acceleration + slight tumble); atmospheric plasma effect visible
+Stage 3 — Rod impacts produce 3-ring shockwave + debris + crater in terrain
+Stage 3 — Radar strip shows full world width
+Stage 4 — Fleet engagement perspective renders with correct angled top-down projection
+Stage 4 — All 6 vessel types spawn and use correct weapons
+Stage 5 — Battle station sections must be destroyed in sequence
+Stage 5 — Shield gap mechanic works: bullets through gap damage station, blocked bullets deflect
+Stage 5 — Final destruction sequence plays full cinematic (5 phases)
+Rank promotes at correct score thresholds; taunt fires on promotion
+Voice taunts fire at game start, stage intro, stage clear, player death, rank up, game over
+Rank title inserted correctly into all taunt templates
+Earth rendering is visually impressive — ocean gradient, continents, cloud bands, atmosphere rim, terminator shadow
+Screen shake fires correctly: rod impact (12px/0.4s), death (8px/0.3s), battle station destruction (20px/1.2s)
+CRT scanline overlay visible across all stages
+Orbitron + Share Tech Mono fonts loaded and applied correctly throughout
+High score persisted in localStorage
+Touch controls functional and stage-appropriate on mobile
+Canvas scales to fit mobile viewport width without breaking layout
+
+15. Optional Enhancements
+Feature
+Description
+Web Audio SFX
+Gatling BRRRT via noise bursts, laser hum via oscillator, rod impact subsonic boom, explosion crunch
+Day/Night cycle
+Stage 3 and 4 alternate between day operations and night ops (heat signatures, city lights)
+Co-op mode
+Two players simultaneously — Player 1 on weapons, Player 2 on movement/targeting
+Intel briefing
+Before each stage, a 10-second briefing screen shows classified target intel with redacted text aesthetic
+Achievements
+'First Strike' (complete Stage 3 without missing), 'No Collateral' (Stage 4 with zero civilian ships hit)
+Attract mode
+Auto-play demo on title screen after 15s idle — AI plays a brief round of each stage
+Difficulty select
+Guardian / Operator / Chief — affects enemy count, speed, and accuracy multipliers
+
+SEMPER SUPRA — AI Code Agent Specification  |  Single-file HTML5 Canvas Game  |  v1.0  |  United States Space Force Arcade Clone
